@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Confronto Meteo - Media 3 Giorni</title>
+  <style>
+    body { font-family: Arial; padding: 20px; background:#eef2f7; }
+    input, button { padding: 10px; font-size: 16px; margin:5px; }
+    .box {
+      margin-top: 20px;
+      padding: 15px;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>Confronto Meteo - Media dei 3 Siti (3 Giorni)</h2>
+
+<button onclick="window.location.href='index.html'">← Torna alla Home</button>
+<br><br>
+
+<input id="city" placeholder="Inserisci città..." />
+<button onclick="getAverage()">Calcola Media</button>
+
+<div id="result"></div>
+
+<script>
+async function getAverage() {
+  const city = document.getElementById("city").value;
+  const apiKeyWeatherAPI = "c168ceb3adab446a8fe80930252911";   // Inserisci la tua WeatherAPI key
+  const apiKeyOWM = "c9aaa1b0b6937cc519972c1e8176bdd1";  // Inserisci la tua OpenWeatherMap key
+
+  try {
+    // --- WEATHERAPI 3 GIORNI --- //
+    const wapiResp = await fetch(`https://api.weatherapi.com/v1/forecast.json?key=${apiKeyWeatherAPI}&q=${city}&days=3&aqi=no&alerts=no`);
+    const wadata = await wapiResp.json();
+
+    const lat = wadata.location.lat;
+    const lon = wadata.location.lon;
+
+    // --- OPEN-METEO 3 GIORNI --- //
+    const omResp = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,relativehumidity_2m_mean,pressure_msl_mean&timezone=auto`);
+    const omdata = await omResp.json();
+
+    // --- OPENWEATHERMAP 3 GIORNI (forecast) --- //
+    const owmResp = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKeyOWM}&units=metric`);
+    const owmdata = await owmResp.json();
+
+    let resultHTML = `<h3>Media Meteo 3 Giorni per ${city}</h3>`;
+
+    for (let i = 0; i < 3; i++) {
+      // --- WEATHERAPI dati ---
+      const tminWAPI = wadata.forecast.forecastday[i].day.mintemp_c;
+      const tmaxWAPI = wadata.forecast.forecastday[i].day.maxtemp_c;
+      const humWAPI = wadata.forecast.forecastday[i].day.avghumidity;
+      const presWAPI = wadata.forecast.forecastday[i].day.pressure_mb || 1015;
+
+      // --- OPEN-METEO dati (fallback se mancanti) ---
+      const tminOM = omdata.daily?.temperature_2m_min?.[i] ?? tminWAPI;
+      const tmaxOM = omdata.daily?.temperature_2m_max?.[i] ?? tmaxWAPI;
+      const humOM = omdata.daily?.relativehumidity_2m_mean?.[i] ?? humWAPI;
+      const presOM = omdata.daily?.pressure_msl_mean?.[i] ?? presWAPI;
+
+      // --- OPENWEATHERMAP dati ---
+      let tminOWM = Number.MAX_VALUE, tmaxOWM = -Number.MAX_VALUE, humOWM = 0, presOWM = 0, count = 0;
+      for (let j=i*8; j<(i+1)*8 && j<owmdata.list.length; j++) {
+        const f = owmdata.list[j];
+        tminOWM = Math.min(tminOWM, f.main.temp_min);
+        tmaxOWM = Math.max(tmaxOWM, f.main.temp_max);
+        humOWM += f.main.humidity;
+        presOWM += f.main.pressure;
+        count++;
+      }
+      humOWM = humOWM / count || humWAPI;
+      presOWM = presOWM / count || presWAPI;
+
+      // --- Calcolo medie ---
+      const tminAvg = ((tminWAPI + tminOM + tminOWM)/3).toFixed(1);
+      const tmaxAvg = ((tmaxWAPI + tmaxOM + tmaxOWM)/3).toFixed(1);
+      const humAvg = ((humWAPI + humOM + humOWM)/3).toFixed(1);
+      const presAvg = ((presWAPI + presOM + presOWM)/3).toFixed(1);
+
+      // --- Logica Meteo basata sulla tabella ---
+      const tempMedia = (parseFloat(tminAvg) + parseFloat(tmaxAvg))/2;
+      const meteoLogico = valutaCondizione(tempMedia, parseFloat(presAvg), parseFloat(humAvg));
+
+      resultHTML += `
+        <div class="box">
+          <h4>Giorno ${i+1} (${wadata.forecast.forecastday[i].date})</h4>
+          <b>Temperatura:</b> ${tminAvg}°C / ${tmaxAvg}°C<br>
+          <b>Umidità media:</b> ${humAvg}%<br>
+          <b>Pressione media:</b> ${presAvg} hPa<br>
+          <b>Previsione logica:</b> ${meteoLogico}
+        </div>
+      `;
+    }
+
+    document.getElementById("result").innerHTML = resultHTML;
+
+  } catch (err) {
+    document.getElementById("result").innerHTML = `<b>Errore:</b> ${err}`;
+    console.error(err);
+  }
+}
+
+// --- FUNZIONE DI VALUTAZIONE METEO BASATA SULLA TABELLA --- //
+function valutaCondizione(temp, pressure, humidity) {
+  if (temp >= 20 && temp <= 30 && pressure >= 1015 && pressure <= 1025 && humidity >= 30 && humidity <= 50) {
+    return "Sole / Sereno";
+  }
+  if (temp >= 10 && temp <= 25 && pressure >= 1005 && pressure <= 1015 && humidity >= 70 && humidity <= 90) {
+    return "Pioggia leggera";
+  }
+  if (temp >= 15 && temp <= 25 && pressure >= 990 && pressure <= 1005 && humidity >= 80 && humidity <= 100) {
+    return "Pioggia intensa / Temporale";
+  }
+  if (temp >= -5 && temp <= 2 && pressure >= 990 && pressure <= 1010 && humidity >= 60 && humidity <= 90) {
+    return "Neve";
+  }
+  if (temp >= 0 && temp <= 10 && pressure >= 1000 && pressure <= 1015 && humidity >= 90 && humidity <= 100) {
+    return "Nebbia";
+  }
+  return "Variabile"; // fallback
+}
+</script>
+
+</body>
+</html>

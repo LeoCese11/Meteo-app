@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Centro Meteo</title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #e9f0ff;
+      text-align: center;
+      padding-top: 80px;
+    }
+    h1 { font-size: 32px; }
+    button {
+      width: 250px;
+      padding: 15px;
+      margin: 20px;
+      font-size: 18px;
+      border-radius: 10px;
+      border: none;
+      background: #4c6fff;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    button:hover { background: #3a57d6; }
+  </style>
+</head>
+
+<body>
+
+<h1>Centro Previsioni Meteo</h1>
+
+<button onclick="window.location.href='meteo_avanzato.html'">
+  Meteo Avanzato (WeatherAPI)
+</button>
+
+<button onclick="window.location.href='confronto_meteo.html'">
+  Confronto Meteo (3 Siti)
+</button>
+
+</body>
+</html>
